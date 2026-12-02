@@ -3,6 +3,7 @@ import { requireContentType } from "../middleware";
 import { HTTPException } from "hono/http-exception";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import * as z from "zod";
+import { authenticateUser } from "../lib/auth";
 
 type Session = {
   username: string;
@@ -19,10 +20,6 @@ const loginSchema = z.object({
   username: z.string().refine((value) => value.trim().length > 0),
   password: z.string().min(1),
 });
-
-async function authenticateUser(password: string, passwordHash: string) {
-  return await Bun.password.verify(password, passwordHash);
-}
 
 auth.post(
   "/login",
@@ -48,20 +45,11 @@ auth.post(
     }
     const { username, password } = result.data;
 
-    const { LOGIN_USERNAME, LOGIN_PASSWORD_HASH } = Bun.env;
-    if (!LOGIN_USERNAME || !LOGIN_PASSWORD_HASH) {
+    const isAuthenticate = authenticateUser(username, password);
+
+    if (!isAuthenticate) {
       throw new HTTPException(503, {
         res: c.json({ message: "Login is unavailable" }),
-      });
-    }
-
-    const passwordMatches = await Bun.password.verify(
-      password,
-      LOGIN_PASSWORD_HASH,
-    );
-    if (username !== LOGIN_USERNAME || !passwordMatches) {
-      throw new HTTPException(401, {
-        res: c.json({ message: "username and password invalid" }),
       });
     }
 
