@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { requireContentType } from "./middleware";
 import { HTTPException } from "hono/http-exception";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
+import * as z from "zod";
 
 type Session = {
   username: string;
@@ -13,6 +14,11 @@ const sessionMaxAgeSeconds = 30 * 60;
 const secureCookie = Bun.env.SESSION_COOKIE_SECURE !== "false";
 
 const auth = new Hono();
+
+const loginSchema = z.object({
+  username: z.string().refine((value) => value.trim().length > 0),
+  password: z.string().min(1),
+});
 
 auth.post(
   "/login",
@@ -30,18 +36,13 @@ auth.post(
         res: c.json({ message }),
       });
     });
-
-    const { username, password } = params ?? {};
-    if (
-      typeof username !== "string" ||
-      username.trim() === "" ||
-      typeof password !== "string" ||
-      password === ""
-    ) {
+    const result = loginSchema.safeParse(params);
+    if (!result.success) {
       throw new HTTPException(400, {
         res: c.json({ message: "username and password are required" }),
       });
     }
+    const { username, password } = result.data;
 
     const { LOGIN_USERNAME, LOGIN_PASSWORD_HASH } = Bun.env;
     if (!LOGIN_USERNAME || !LOGIN_PASSWORD_HASH) {
