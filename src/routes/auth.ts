@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { requireContentType } from "./middleware";
+import { requireContentType } from "../middleware";
 import { HTTPException } from "hono/http-exception";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import * as z from "zod";
@@ -19,6 +19,10 @@ const loginSchema = z.object({
   username: z.string().refine((value) => value.trim().length > 0),
   password: z.string().min(1),
 });
+
+async function authenticateUser(password: string, passwordHash: string) {
+  return await Bun.password.verify(password, passwordHash);
+}
 
 auth.post(
   "/login",

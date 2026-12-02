@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import auth from "./auth";
+import auth from "./routes/auth";
 
 const app = new Hono();
 
